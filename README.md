@@ -3,6 +3,12 @@
 Control the hidden **MAX86915** optical RGB + IR LEDs on the back of a **Samsung Galaxy S10** — without root — styled in authentic **One UI 4.1** (Dark & Light mode).
 
 > *Fully vibecoded using Google's Gemini 4 Neon*
+
+## Screenshots
+| Home | Notifications LED | Custom Patterns | Sensor Monitor |
+| :---: | :---: | :---: | :---: |
+| ![Home](docs/screenshots/home.png) | ![Notifications LED](docs/screenshots/notifications.png) | ![Custom Patterns](docs/screenshots/pattern-editor.png) | ![Sensor Monitor](docs/screenshots/sensor-monitor.png) |
+
 ## Features
 - **Manual LED Control:** Toggle Red (`65572`), Green (`65573`), Blue (`65574`), and IR (`65571`) individually or combine them for Yellow, Cyan, Magenta, and White.
 - **Effects:** Police strobe, 7-color Rainbow cycle, and custom-color Strobe with adjustable speed.
