@@ -2,6 +2,8 @@
 
 Control the hidden **MAX86915** optical RGB + IR LEDs on the back of a **Samsung Galaxy S10** — without root — styled in authentic **One UI 4.1** (Dark & Light mode).
 
+> *100% vibecoded during a Galaxy S10 debloat session.* ✨
+
 ## Features
 - **Manual LED Control:** Toggle Red (`65572`), Green (`65573`), Blue (`65574`), and IR (`65571`) individually or combine them for Yellow, Cyan, Magenta, and White.
 - **Effects:** Police strobe, 7-color Rainbow cycle, and custom-color Strobe with adjustable speed.
