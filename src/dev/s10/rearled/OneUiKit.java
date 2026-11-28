@@ -79,6 +79,16 @@ public class OneUiKit {
         return gd;
     }
 
+    /** Crisp 2dp One UI Blue blinking text cursor for EditTexts (API 29+) */
+    public static void applyBlueCursor(Context ctx, android.widget.EditText et) {
+        if (android.os.Build.VERSION.SDK_INT >= 29) {
+            GradientDrawable cursor = new GradientDrawable();
+            cursor.setSize(dp(ctx, 2), dp(ctx, 20));
+            cursor.setColor(blue(ctx));
+            et.setTextCursorDrawable(cursor);
+        }
+    }
+
     /** Native One UI press ripple with rounded mask */
     public static Drawable ripple(Context ctx, Drawable content, int radiusDp) {
         GradientDrawable mask = new GradientDrawable();
@@ -332,6 +342,26 @@ public class OneUiKit {
         return tv;
     }
 
+    /** Authentic Samsung One UI 4.1 centered compact pill button (like "Preview" / "Náhled") */
+    public static TextView makeOneUiPillButton(Context ctx, String text, View.OnClickListener click) {
+        TextView btn = new TextView(ctx);
+        btn.setText(text);
+        btn.setTextColor(textPrimary(ctx));
+        btn.setTextSize(TypedValue.COMPLEX_UNIT_SP, 15);
+        btn.setTypeface(Typeface.create("sans-serif-medium", Typeface.NORMAL));
+        btn.setGravity(Gravity.CENTER);
+        btn.setMinWidth(dp(ctx, 176));
+        btn.setPadding(dp(ctx, 28), dp(ctx, 11), dp(ctx, 28), dp(ctx, 11));
+        btn.setBackground(ripple(ctx, rounded(ctx, pillOff(ctx), 22, 0, 0), 22));
+        LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(
+                LinearLayout.LayoutParams.WRAP_CONTENT, LinearLayout.LayoutParams.WRAP_CONTENT);
+        lp.gravity = Gravity.CENTER_HORIZONTAL;
+        lp.setMargins(0, dp(ctx, 6), 0, dp(ctx, 16));
+        btn.setLayoutParams(lp);
+        if (click != null) btn.setOnClickListener(click);
+        return btn;
+    }
+
     public static void styleSeekBar(Context ctx, SeekBar sb) {
         int b = blue(ctx);
         sb.setThumbTintList(ColorStateList.valueOf(b));
@@ -416,7 +446,7 @@ public class OneUiKit {
 
             content = new LinearLayout(act);
             content.setOrientation(LinearLayout.VERTICAL);
-            content.setPadding(dp(act, 12), 0, dp(act, 12), dp(act, 48));
+            content.setPadding(dp(act, 12), 0, dp(act, 12), dp(act, 20));
             scrollInner.addView(content);
 
             root.addView(scroll, new FrameLayout.LayoutParams(

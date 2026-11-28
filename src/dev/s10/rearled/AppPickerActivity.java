@@ -118,6 +118,7 @@ public class AppPickerActivity extends Activity {
         searchBox.setBackgroundColor(Color.TRANSPARENT);
         searchBox.setSingleLine(true);
         searchBox.setTextSize(TypedValue.COMPLEX_UNIT_SP, 18);
+        OneUiKit.applyBlueCursor(this, searchBox);
         searchBox.setLayoutParams(new LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f));
         searchBox.addTextChangedListener(new TextWatcher() {
             @Override public void beforeTextChanged(CharSequence s, int a, int b, int c) {}

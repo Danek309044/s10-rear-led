@@ -22,7 +22,7 @@ import java.util.Locale;
 public class NotifSettingsActivity extends Activity {
 
     private SharedPreferences prefs;
-    private TextView appCountSub, defaultColorBadge, accessSub;
+    private TextView appCountSub, patternCountSub, defaultColorBadge, accessSub;
     private TextView lblBlink, lblSolid;
     private LinearLayout blinkRadioWrap, solidRadioWrap;
     private LinearLayout blinkSliderBox;
@@ -66,6 +66,10 @@ public class NotifSettingsActivity extends Activity {
         if (appCountSub != null) {
             int n = countConfiguredApps();
             appCountSub.setText(n + (n == 1 ? " app configured" : " apps configured"));
+        }
+        if (patternCountSub != null) {
+            int p = PatternStore.loadRules(this).size();
+            patternCountSub.setText(p == 0 ? "Match keywords or callers" : p + (p == 1 ? " rule configured" : " rules configured"));
         }
         if (accessSub != null) {
             if (isNotifListenerEnabled()) {
@@ -179,6 +183,16 @@ public class NotifSettingsActivity extends Activity {
         appsCard.addView(appsRow);
         appsCard.addView(OneUiKit.makeDivider(this));
 
+        TextView chevron2 = new TextView(this);
+        chevron2.setText("›");
+        chevron2.setTextColor(OneUiKit.textSub(this));
+        chevron2.setTextSize(TypedValue.COMPLEX_UNIT_SP, 22);
+        LinearLayout patRow = makeRow("Custom keyword patterns", "Match keywords or callers", chevron2,
+                v -> startActivity(new Intent(this, PatternRulesActivity.class)));
+        patternCountSub = patRow.findViewWithTag("sub");
+        appsCard.addView(patRow);
+        appsCard.addView(OneUiKit.makeDivider(this));
+
         String defCol = prefs.getString(LedController.KEY_DEFAULT_COLOR, "OFF");
         defaultColorBadge = new TextView(this);
         defaultColorBadge.setTextSize(TypedValue.COMPLEX_UNIT_SP, 12);
@@ -286,20 +300,8 @@ public class NotifSettingsActivity extends Activity {
         durBox.addView(durationBar);
         styleCard.addView(durBox);
 
-        styleCard.addView(OneUiKit.makeDivider(this));
-
-        // Centered Test button right inside Light style card!
-        TextView testBtn = new TextView(this);
-        testBtn.setText("Test");
-        testBtn.setTextColor(OneUiKit.blue(this));
-        testBtn.setTextSize(TypedValue.COMPLEX_UNIT_SP, 16);
-        testBtn.setTypeface(Typeface.create("sans-serif-medium", Typeface.NORMAL));
-        testBtn.setGravity(Gravity.CENTER);
-        testBtn.setLayoutParams(new LinearLayout.LayoutParams(
-                LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT));
-        testBtn.setPadding(0, OneUiKit.dp(this, 15), 0, OneUiKit.dp(this, 15));
-        testBtn.setBackground(OneUiKit.rippleBottom(this, 26));
-        testBtn.setOnClickListener(v -> {
+        // Centered One UI Pill "Test" button inside Light style card
+        TextView testBtn = OneUiKit.makeOneUiPillButton(this, "Test", v -> {
             String color = prefs.getString(LedController.PREFIX_APP + "com.discord", "BLUE");
             if ("OFF".equals(color)) color = "CYAN";
             String style = prefs.getString(LedController.KEY_NOTIF_STYLE, "BLINK");
@@ -336,11 +338,6 @@ public class NotifSettingsActivity extends Activity {
         optCard.addView(accessRow);
 
         content.addView(optCard);
-
-        View spacer = new View(this);
-        spacer.setLayoutParams(new LinearLayout.LayoutParams(
-                LinearLayout.LayoutParams.MATCH_PARENT, OneUiKit.dp(this, 140)));
-        content.addView(spacer);
 
         setContentView(scaffold.root);
         selectStyle(prefs.getString(LedController.KEY_NOTIF_STYLE, "BLINK"));

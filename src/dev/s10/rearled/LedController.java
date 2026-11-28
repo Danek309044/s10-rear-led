@@ -11,6 +11,8 @@ import android.os.Handler;
 import android.os.Looper;
 import android.os.PowerManager;
 
+import java.util.List;
+
 public class LedController {
     public static final int SENSOR_IR    = 65571;
     public static final int SENSOR_RED   = 65572;
@@ -154,6 +156,57 @@ public class LedController {
             int onMs = Math.max(200, sp.getInt(KEY_BLINK_ON_MS, 400));
             blinkColor(ctx, colorName, blinks, onMs, 220);
         }
+    }
+
+    public static synchronized void playPattern(Context ctx, List<PatternStore.Step> steps, int repeatCount) {
+        if (steps == null || steps.isEmpty() || repeatCount <= 0) return;
+        stopNotificationLed();
+
+        final SensorManager sm = (SensorManager) ctx.getApplicationContext().getSystemService(Context.SENSOR_SERVICE);
+        if (sm == null) return;
+        activeSm = sm;
+
+        final Sensor sR = sm.getDefaultSensor(SENSOR_RED);
+        final Sensor sG = sm.getDefaultSensor(SENSOR_GREEN);
+        final Sensor sB = sm.getDefaultSensor(SENSOR_BLUE);
+
+        long totalMs = 0;
+        for (PatternStore.Step st : steps) totalMs += Math.max(100, st.durationMs);
+        totalMs *= repeatCount;
+
+        PowerManager pm = (PowerManager) ctx.getApplicationContext().getSystemService(Context.POWER_SERVICE);
+        if (pm != null) {
+            activeWl = pm.newWakeLock(PowerManager.PARTIAL_WAKE_LOCK, "s10rearled:pattern");
+            activeWl.acquire(totalMs + 1000L);
+        }
+
+        final int totalSteps = steps.size() * repeatCount;
+        final int[] idx = {0};
+
+        activeTask = new Runnable() {
+            @Override
+            public void run() {
+                if (idx[0] >= totalSteps) {
+                    stopNotificationLed();
+                    return;
+                }
+                PatternStore.Step st = steps.get(idx[0] % steps.size());
+                idx[0]++;
+
+                sm.unregisterListener(notifListener);
+                String c = st.color;
+                if (c != null && !"OFF".equals(c)) {
+                    boolean useR = "RED".equals(c) || "YELLOW".equals(c) || "MAGENTA".equals(c) || "WHITE".equals(c);
+                    boolean useG = "GREEN".equals(c) || "YELLOW".equals(c) || "CYAN".equals(c) || "WHITE".equals(c);
+                    boolean useB = "BLUE".equals(c) || "CYAN".equals(c) || "MAGENTA".equals(c) || "WHITE".equals(c);
+                    if (useR && sR != null) sm.registerListener(notifListener, sR, SensorManager.SENSOR_DELAY_FASTEST);
+                    if (useG && sG != null) sm.registerListener(notifListener, sG, SensorManager.SENSOR_DELAY_FASTEST);
+                    if (useB && sB != null) sm.registerListener(notifListener, sB, SensorManager.SENSOR_DELAY_FASTEST);
+                }
+                ledHandler.postDelayed(this, Math.max(100, st.durationMs));
+            }
+        };
+        ledHandler.post(activeTask);
     }
 
     public static synchronized void solidColor(Context ctx, String colorName, long durationMs) {

@@ -100,14 +100,48 @@ public class NotifLedService extends NotificationListenerService {
         }
     }
 
+    private static final Set<String> IGNORED_SYSTEM_PKGS = new HashSet<>();
+    static {
+        IGNORED_SYSTEM_PKGS.add("android");
+        IGNORED_SYSTEM_PKGS.add("com.android.systemui");
+        IGNORED_SYSTEM_PKGS.add("com.samsung.android.app.smartcapture");
+        IGNORED_SYSTEM_PKGS.add("com.android.providers.downloads");
+        IGNORED_SYSTEM_PKGS.add("com.android.vending");
+        IGNORED_SYSTEM_PKGS.add("com.sec.android.app.samsungapps");
+        IGNORED_SYSTEM_PKGS.add("com.google.android.gms");
+        IGNORED_SYSTEM_PKGS.add("com.samsung.android.lool");
+        IGNORED_SYSTEM_PKGS.add("com.samsung.android.forest");
+        IGNORED_SYSTEM_PKGS.add("com.sec.android.app.myfiles");
+        IGNORED_SYSTEM_PKGS.add("com.samsung.android.app.aodservice");
+        IGNORED_SYSTEM_PKGS.add("com.samsung.android.mdx");
+        IGNORED_SYSTEM_PKGS.add("com.samsung.android.mdx.quickboard");
+        IGNORED_SYSTEM_PKGS.add("dev.s10.rearled");
+    }
+
     @Override
     public void onNotificationPosted(StatusBarNotification sbn) {
         if (sbn == null) return;
         // Don't interrupt active REC tally light
         if (LedController.isTallyRunning()) return;
-        if (sbn.isOngoing()) return;
         Notification n = sbn.getNotification();
+        String pkg = sbn.getPackageName();
+
+        boolean isCall = (n != null && Notification.CATEGORY_CALL.equals(n.category))
+                || "com.samsung.android.incallui".equals(pkg);
+        if (sbn.isOngoing() && !isCall) return;
         if (n != null && (n.flags & Notification.FLAG_GROUP_SUMMARY) != 0) return;
+
+        // Ignore silent/system/screenshot/progress noise notifications
+        if (IGNORED_SYSTEM_PKGS.contains(pkg)) return;
+        if (n != null && !isCall) {
+            String cat = n.category;
+            if (Notification.CATEGORY_SYSTEM.equals(cat)
+                    || Notification.CATEGORY_SERVICE.equals(cat)
+                    || Notification.CATEGORY_PROGRESS.equals(cat)
+                    || Notification.CATEGORY_TRANSPORT.equals(cat)) {
+                return;
+            }
+        }
 
         LedController.ensureDefaults(this);
         SharedPreferences sp = getSharedPreferences(LedController.PREFS_NAME, Context.MODE_PRIVATE);
@@ -127,7 +161,23 @@ public class NotifLedService extends NotificationListenerService {
             if (pm != null && pm.isInteractive()) return;
         }
 
-        String pkg = sbn.getPackageName();
+        // Check Custom Keyword / Caller Pattern Rules first!
+        String title = "";
+        String text = "";
+        if (n != null && n.extras != null) {
+            CharSequence ct = n.extras.getCharSequence(Notification.EXTRA_TITLE);
+            CharSequence cx = n.extras.getCharSequence(Notification.EXTRA_TEXT);
+            CharSequence cbig = n.extras.getCharSequence(Notification.EXTRA_BIG_TEXT);
+            if (ct != null) title = ct.toString();
+            if (cbig != null) text = cbig.toString();
+            else if (cx != null) text = cx.toString();
+        }
+        PatternStore.Rule matched = PatternStore.findMatchingRule(this, pkg, title, text);
+        if (matched != null) {
+            LedController.playPattern(this, matched.steps, matched.repeatCount);
+            return;
+        }
+
         String defaultColor = sp.getString(LedController.KEY_DEFAULT_COLOR, "OFF");
         String color = sp.getString(LedController.PREFIX_APP + pkg, defaultColor);
         if (color == null || "OFF".equals(color)) return;

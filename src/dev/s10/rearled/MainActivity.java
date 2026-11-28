@@ -190,16 +190,13 @@ public class MainActivity extends Activity {
         overflow.setBackground(OneUiKit.rippleCircle(this));
         overflow.setOnClickListener(v -> {
             PopupMenu menu = new PopupMenu(this, v);
-            menu.getMenu().add(0, 1, 0, "Notifications LED");
-            menu.getMenu().add(0, 2, 1, "App notification colors");
-            menu.getMenu().add(0, 3, 2, "About Rear LED");
+            menu.getMenu().add(0, 1, 0, "Sensor monitor");
+            menu.getMenu().add(0, 2, 1, "About Rear LED");
             menu.setOnMenuItemClickListener(item -> {
                 if (item.getItemId() == 1) {
-                    startActivity(new Intent(this, NotifSettingsActivity.class));
-                } else if (item.getItemId() == 2) {
-                    startActivity(new Intent(this, AppPickerActivity.class));
+                    startActivity(new Intent(this, SensorMonitorActivity.class));
                 } else {
-                    Toast.makeText(this, "Rear LED v0.9 • MAX86915 Optical RGB+IR", Toast.LENGTH_SHORT).show();
+                    startActivity(new Intent(this, AboutActivity.class));
                 }
                 return true;
             });
@@ -374,11 +371,6 @@ public class MainActivity extends Activity {
         fxCard.addView(speedBox);
 
         content.addView(fxCard);
-
-        View spacer = new View(this);
-        spacer.setLayoutParams(new LinearLayout.LayoutParams(
-                LinearLayout.LayoutParams.MATCH_PARENT, OneUiKit.dp(this, 140)));
-        content.addView(spacer);
 
         setContentView(scaffold.root);
     }
