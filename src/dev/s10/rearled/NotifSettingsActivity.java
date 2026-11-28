@@ -324,6 +324,14 @@ public class NotifSettingsActivity extends Activity {
                 v -> swScreenOff.toggle()));
         optCard.addView(OneUiKit.makeDivider(this));
 
+        OneUiKit.OneUiSwitch swFaceDown = new OneUiKit.OneUiSwitch(this);
+        swFaceDown.setChecked(prefs.getBoolean(LedController.KEY_FACE_DOWN_ONLY, false));
+        swFaceDown.setOnCheckedChangeListener((sw, isChecked) ->
+                prefs.edit().putBoolean(LedController.KEY_FACE_DOWN_ONLY, isChecked).apply());
+        optCard.addView(makeRow("Only when face down", "Only blink when screen is facing down", swFaceDown,
+                v -> swFaceDown.toggle()));
+        optCard.addView(OneUiKit.makeDivider(this));
+
         OneUiKit.OneUiSwitch swDnd = new OneUiKit.OneUiSwitch(this);
         swDnd.setChecked(prefs.getBoolean(LedController.KEY_RESPECT_DND, true));
         swDnd.setOnCheckedChangeListener((sw, isChecked) ->

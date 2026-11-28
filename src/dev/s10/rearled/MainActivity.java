@@ -14,6 +14,10 @@ import android.hardware.Sensor;
 import android.hardware.SensorEvent;
 import android.hardware.SensorEventListener;
 import android.hardware.SensorManager;
+import android.media.AudioFormat;
+import android.media.AudioRecord;
+import android.media.MediaRecorder;
+import android.media.audiofx.Visualizer;
 import android.os.Build;
 import android.os.Bundle;
 import android.os.Handler;
@@ -31,6 +35,7 @@ import android.widget.Toast;
 public class MainActivity extends Activity {
 
     private static final int REQ_BODY_SENSORS = 101;
+    private static final int REQ_RECORD_AUDIO = 102;
 
     private SensorManager sensorManager;
     private Sensor sRed, sGreen, sBlue, sIr;
@@ -49,11 +54,15 @@ public class MainActivity extends Activity {
     private boolean strobeR = true, strobeG = false, strobeB = false, strobeIr = false;
 
     private final Handler handler = new Handler(Looper.getMainLooper());
-    private OneUiKit.OneUiSwitch notifSwitch, recTallySwitch;
+    private OneUiKit.OneUiSwitch notifSwitch, recTallySwitch, chargingSwitch;
     private View tileRed, tileGreen, tileBlue, tileIr;
-    private TextView lblPolice, lblRainbow, lblStrobe;
-    private LinearLayout radioPoliceWrap, radioRainbowWrap, radioStrobeWrap;
+    private TextView lblPolice, lblRainbow, lblStrobe, lblMusic;
+    private LinearLayout radioPoliceWrap, radioRainbowWrap, radioStrobeWrap, radioMusicWrap;
     private TextView speedValue;
+    private Visualizer audioVisualizer;
+    private volatile boolean micLoopRunning = false;
+    private AudioRecord micRecorder;
+    private long lastMusicUpdateMs = 0;
 
     private final BroadcastReceiver turnOffReceiver = new BroadcastReceiver() {
         @Override
@@ -132,6 +141,9 @@ public class MainActivity extends Activity {
         }
         if (recTallySwitch != null) {
             recTallySwitch.setChecked(prefs.getBoolean(LedController.KEY_REC_TALLY_ENABLED, false));
+        }
+        if (chargingSwitch != null) {
+            chargingSwitch.setChecked(prefs.getBoolean(LedController.KEY_CHARGING_LED_ENABLED, false));
         }
     }
 
@@ -294,6 +306,42 @@ public class MainActivity extends Activity {
         recCard.setOnClickListener(v -> recTallySwitch.toggle());
         content.addView(recCard);
 
+        // === CARD 1C: CHARGING INDICATOR ===
+        LinearLayout chgCard = OneUiKit.makeCard(this);
+        chgCard.setBackground(OneUiKit.ripple(this, OneUiKit.rounded(this, OneUiKit.card(this), 26, 0, 0), 26));
+        LinearLayout chgRow = new LinearLayout(this);
+        chgRow.setOrientation(LinearLayout.HORIZONTAL);
+        chgRow.setGravity(Gravity.CENTER_VERTICAL);
+        chgRow.setPadding(OneUiKit.dp(this, 22), OneUiKit.dp(this, 14), OneUiKit.dp(this, 18), OneUiKit.dp(this, 14));
+
+        LinearLayout chgTextCol = new LinearLayout(this);
+        chgTextCol.setOrientation(LinearLayout.VERTICAL);
+        chgTextCol.setLayoutParams(new LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f));
+
+        TextView chgTitle = new TextView(this);
+        chgTitle.setText("Charging indicator");
+        chgTitle.setTextColor(OneUiKit.textPrimary(this));
+        chgTitle.setTextSize(TypedValue.COMPLEX_UNIT_SP, 17);
+        chgTextCol.addView(chgTitle);
+
+        TextView chgSub = new TextView(this);
+        chgSub.setText("3s glow on plug-in & at 85% (Red / Yellow / Green)");
+        chgSub.setTextColor(OneUiKit.textSub(this));
+        chgSub.setTextSize(TypedValue.COMPLEX_UNIT_SP, 13);
+        chgSub.setPadding(0, OneUiKit.dp(this, 2), 0, 0);
+        chgTextCol.addView(chgSub);
+        chgRow.addView(chgTextCol);
+
+        chargingSwitch = new OneUiKit.OneUiSwitch(this);
+        chargingSwitch.setChecked(prefs.getBoolean(LedController.KEY_CHARGING_LED_ENABLED, false));
+        chargingSwitch.setOnCheckedChangeListener((sw, isChecked) ->
+                prefs.edit().putBoolean(LedController.KEY_CHARGING_LED_ENABLED, isChecked).apply());
+        chgRow.addView(chargingSwitch);
+
+        chgCard.addView(chgRow);
+        chgCard.setOnClickListener(v -> chargingSwitch.toggle());
+        content.addView(chgCard);
+
         // === CARD 2: MANUAL LED CONTROL (Clean 4 Squircles + Divider + Centered "Turn off") ===
         content.addView(OneUiKit.makeSubheader(this, "Manual LED Control"));
         LinearLayout manualCard = OneUiKit.makeCard(this);
@@ -334,8 +382,8 @@ public class MainActivity extends Activity {
         fxRow.setOrientation(LinearLayout.HORIZONTAL);
         fxRow.setPadding(OneUiKit.dp(this, 12), OneUiKit.dp(this, 14), OneUiKit.dp(this, 12), OneUiKit.dp(this, 10));
 
-        TextView[] lp = new TextView[1], lrb = new TextView[1], ls = new TextView[1];
-        LinearLayout[] pOut = new LinearLayout[1], rbOut = new LinearLayout[1], sOut = new LinearLayout[1];
+        TextView[] lp = new TextView[1], lrb = new TextView[1], ls = new TextView[1], lm = new TextView[1];
+        LinearLayout[] pOut = new LinearLayout[1], rbOut = new LinearLayout[1], sOut = new LinearLayout[1], mOut = new LinearLayout[1];
         fxRow.addView(makeEffectOption("Police",  lp,  pOut,  v -> toggleMode("POLICE")));
         fxRow.addView(makeEffectOption("Rainbow", lrb, rbOut, v -> toggleMode("RAINBOW")));
         fxRow.addView(makeEffectOption("Strobe",  ls,  sOut,  v -> {
@@ -348,8 +396,9 @@ public class MainActivity extends Activity {
             }
             toggleMode("STROBE");
         }));
-        lblPolice = lp[0]; lblRainbow = lrb[0]; lblStrobe = ls[0];
-        radioPoliceWrap = pOut[0]; radioRainbowWrap = rbOut[0]; radioStrobeWrap = sOut[0];
+        fxRow.addView(makeEffectOption("Music",   lm,  mOut,  v -> toggleMusicMode()));
+        lblPolice = lp[0]; lblRainbow = lrb[0]; lblStrobe = ls[0]; lblMusic = lm[0];
+        radioPoliceWrap = pOut[0]; radioRainbowWrap = rbOut[0]; radioStrobeWrap = sOut[0]; radioMusicWrap = mOut[0];
         fxCard.addView(fxRow);
 
         fxCard.addView(OneUiKit.makeDivider(this));
@@ -408,9 +457,153 @@ public class MainActivity extends Activity {
         }
     }
 
+    private void toggleMusicMode() {
+        if ("MUSIC".equals(activeMode)) {
+            stopMode();
+            applyLeds(false, false, false, false);
+            return;
+        }
+        if (checkSelfPermission(Manifest.permission.RECORD_AUDIO) != PackageManager.PERMISSION_GRANTED) {
+            requestPermissions(new String[]{Manifest.permission.RECORD_AUDIO}, REQ_RECORD_AUDIO);
+            return;
+        }
+        startMusicVisualizer();
+    }
+
+    @Override
+    public void onRequestPermissionsResult(int requestCode, String[] permissions, int[] grantResults) {
+        if (requestCode == REQ_RECORD_AUDIO && grantResults.length > 0 && grantResults[0] == PackageManager.PERMISSION_GRANTED) {
+            startMusicVisualizer();
+        }
+    }
+
+    private void startMusicVisualizer() {
+        stopMode();
+        try {
+            audioVisualizer = new Visualizer(0); // Global internal audio output mix!
+            audioVisualizer.setCaptureSize(Visualizer.getCaptureSizeRange()[1]);
+            audioVisualizer.setDataCaptureListener(new Visualizer.OnDataCaptureListener() {
+                double avgEnergy = 5.0;
+                int lastColorIdx = -1;
+                final java.util.Random rng = new java.util.Random();
+                @Override public void onWaveFormDataCapture(Visualizer v, byte[] waveform, int sr) {}
+                @Override
+                public void onFftDataCapture(Visualizer v, byte[] fft, int sr) {
+                    long now = System.currentTimeMillis();
+                    if (now - lastMusicUpdateMs < 75) return;
+                    lastMusicUpdateMs = now;
+                    if (fft == null || fft.length < 32) return;
+
+                    double energy = 0;
+                    int limit = Math.min(fft.length - 1, 80);
+                    for (int i = 2; i < limit; i += 2) {
+                        double mag = Math.hypot(fft[i], fft[i + 1]);
+                        // Weight bass/kick heavier for punchy beat sync
+                        energy += (i < 16) ? mag * 1.6 : mag;
+                    }
+                    energy /= (limit / 2.0);
+                    avgEnergy = avgEnergy * 0.86 + energy * 0.14;
+
+                    if (energy > 3.5 && energy > avgEnergy * 1.06) {
+                        int next = rng.nextInt(7);
+                        if (next == lastColorIdx) next = (next + 1 + rng.nextInt(6)) % 7;
+                        lastColorIdx = next;
+                        final int c = next;
+                        runOnUiThread(() -> {
+                            if (!"MUSIC".equals(activeMode)) return;
+                            switch (c) {
+                                case 0: applyLeds(true,  false, false, false); break; // Red
+                                case 1: applyLeds(false, true,  false, false); break; // Green
+                                case 2: applyLeds(false, false, true,  false); break; // Blue
+                                case 3: applyLeds(true,  true,  false, false); break; // Yellow
+                                case 4: applyLeds(false, true,  true,  false); break; // Cyan
+                                case 5: applyLeds(true,  false, true,  false); break; // Magenta
+                                case 6: applyLeds(true,  true,  true,  false); break; // White
+                            }
+                        });
+                    } else if (energy < avgEnergy * 0.72 || energy <= 2.5) {
+                        runOnUiThread(() -> {
+                            if ("MUSIC".equals(activeMode)) applyLeds(false, false, false, false);
+                        });
+                    }
+                }
+            }, Visualizer.getMaxCaptureRate() / 2, false, true);
+            audioVisualizer.setEnabled(true);
+            activeMode = "MUSIC";
+            updateUi();
+            Toast.makeText(this, "Music mode active (internal audio)", Toast.LENGTH_SHORT).show();
+        } catch (Exception e) {
+            // Fallback to live microphone beat-reactive mode if Visualizer(0) is restricted by device policy
+            startMicBeatFallback();
+        }
+    }
+
+    private void startMicBeatFallback() {
+        try {
+            int sr = 16000;
+            int minBuf = AudioRecord.getMinBufferSize(sr, AudioFormat.CHANNEL_IN_MONO, AudioFormat.ENCODING_PCM_16BIT);
+            int bufSz = Math.max(minBuf, 2048);
+            micRecorder = new AudioRecord(MediaRecorder.AudioSource.MIC, sr,
+                    AudioFormat.CHANNEL_IN_MONO, AudioFormat.ENCODING_PCM_16BIT, bufSz);
+            if (micRecorder.getState() != AudioRecord.STATE_INITIALIZED) {
+                throw new IllegalStateException("Mic init failed");
+            }
+            micRecorder.startRecording();
+            micLoopRunning = true;
+            activeMode = "MUSIC";
+            updateUi();
+            Toast.makeText(this, "Music mode active (mic beat reactive)", Toast.LENGTH_SHORT).show();
+
+            new Thread(() -> {
+                short[] buf = new short[1024];
+                double rollingAvg = 600.0;
+                while (micLoopRunning && "MUSIC".equals(activeMode)) {
+                    int n = micRecorder.read(buf, 0, buf.length);
+                    if (n <= 0) continue;
+                    double sumSq = 0;
+                    int zcr = 0;
+                    for (int i = 0; i < n; i++) {
+                        double s = buf[i];
+                        sumSq += s * s;
+                        if (i > 0 && ((buf[i] >= 0) != (buf[i - 1] >= 0))) zcr++;
+                    }
+                    double rms = Math.sqrt(sumSq / n);
+                    rollingAvg = rollingAvg * 0.90 + rms * 0.10;
+                    double ratio = rms / Math.max(250.0, rollingAvg);
+
+                    boolean loud = rms > 350.0 && ratio > 1.05;
+                    boolean lowFreq = zcr < (n * 0.12);
+                    boolean midFreq = zcr >= (n * 0.12) && zcr < (n * 0.28);
+                    boolean highFreq = zcr >= (n * 0.28);
+
+                    final boolean r = loud && (lowFreq || ratio > 1.45);
+                    final boolean g = loud && (midFreq || ratio > 1.75);
+                    final boolean b = loud && (highFreq || ratio > 1.60);
+                    runOnUiThread(() -> {
+                        if ("MUSIC".equals(activeMode)) applyLeds(r, g, b, false);
+                    });
+                }
+            }).start();
+        } catch (Exception ex) {
+            stopMode();
+            Toast.makeText(this, "Music mode unavailable: " + ex.getMessage(), Toast.LENGTH_SHORT).show();
+        }
+    }
+
     private void stopMode() {
         activeMode = "NONE";
         handler.removeCallbacks(modeRunnable);
+        micLoopRunning = false;
+        if (micRecorder != null) {
+            try { micRecorder.stop(); } catch (Exception ignored) {}
+            try { micRecorder.release(); } catch (Exception ignored) {}
+            micRecorder = null;
+        }
+        if (audioVisualizer != null) {
+            try { audioVisualizer.setEnabled(false); } catch (Exception ignored) {}
+            try { audioVisualizer.release(); } catch (Exception ignored) {}
+            audioVisualizer = null;
+        }
     }
 
     private void setSensorState(Sensor sensor, boolean enable) {
@@ -450,10 +643,12 @@ public class MainActivity extends Activity {
         boolean pOn = "POLICE".equals(activeMode);
         boolean rbOn = "RAINBOW".equals(activeMode);
         boolean sOn = "STROBE".equals(activeMode);
+        boolean mOn = "MUSIC".equals(activeMode);
 
         lblPolice.setTextColor(pOn ? OneUiKit.textPrimary(this) : OneUiKit.textSub(this));
         lblRainbow.setTextColor(rbOn ? OneUiKit.textPrimary(this) : OneUiKit.textSub(this));
         lblStrobe.setTextColor(sOn ? OneUiKit.textPrimary(this) : OneUiKit.textSub(this));
+        lblMusic.setTextColor(mOn ? OneUiKit.textPrimary(this) : OneUiKit.textSub(this));
 
         radioPoliceWrap.removeAllViews();
         radioPoliceWrap.addView(OneUiKit.makeRadioCircle(this, pOn));
@@ -461,6 +656,8 @@ public class MainActivity extends Activity {
         radioRainbowWrap.addView(OneUiKit.makeRadioCircle(this, rbOn));
         radioStrobeWrap.removeAllViews();
         radioStrobeWrap.addView(OneUiKit.makeRadioCircle(this, sOn));
+        radioMusicWrap.removeAllViews();
+        radioMusicWrap.addView(OneUiKit.makeRadioCircle(this, mOn));
 
         ManualLedNotifier.update(this, redOn, greenOn, blueOn, irOn, activeMode);
     }

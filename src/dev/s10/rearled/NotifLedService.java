@@ -1,11 +1,15 @@
 package dev.s10.rearled;
 
 import android.app.Notification;
+import android.content.BroadcastReceiver;
 import android.content.Context;
+import android.content.Intent;
+import android.content.IntentFilter;
 import android.content.SharedPreferences;
 import android.hardware.camera2.CameraManager;
 import android.media.AudioManager;
 import android.media.AudioRecordingConfiguration;
+import android.os.BatteryManager;
 import android.os.Handler;
 import android.os.Looper;
 import android.os.PowerManager;
@@ -23,6 +27,9 @@ public class NotifLedService extends NotificationListenerService {
     private SharedPreferences prefs;
     private final Set<String> busyCameras = new HashSet<>();
     private boolean micRecording = false;
+    private boolean isCharging = false;
+    private int batteryPct = 50;
+    private boolean notified80ThisCharge = false;
     private final Handler mainHandler = new Handler(Looper.getMainLooper());
 
     private final CameraManager.AvailabilityCallback camCallback = new CameraManager.AvailabilityCallback() {
@@ -47,6 +54,49 @@ public class NotifLedService extends NotificationListenerService {
         }
     };
 
+    private final BroadcastReceiver powerReceiver = new BroadcastReceiver() {
+        @Override
+        public void onReceive(Context context, Intent intent) {
+            if (intent == null) return;
+            String act = intent.getAction();
+            boolean wasCharging = isCharging;
+            int prevPct = batteryPct;
+
+            if (Intent.ACTION_BATTERY_CHANGED.equals(act)) {
+                int status = intent.getIntExtra(BatteryManager.EXTRA_STATUS, -1);
+                isCharging = (status == BatteryManager.BATTERY_STATUS_CHARGING
+                        || status == BatteryManager.BATTERY_STATUS_FULL);
+                int level = intent.getIntExtra(BatteryManager.EXTRA_LEVEL, -1);
+                int scale = intent.getIntExtra(BatteryManager.EXTRA_SCALE, 100);
+                if (level >= 0 && scale > 0) batteryPct = (level * 100) / scale;
+            } else if (Intent.ACTION_POWER_CONNECTED.equals(act)) {
+                isCharging = true;
+            } else if (Intent.ACTION_POWER_DISCONNECTED.equals(act)) {
+                isCharging = false;
+                notified80ThisCharge = false;
+            }
+
+            if (!wasCharging && isCharging) {
+                notified80ThisCharge = (batteryPct >= 85);
+                triggerChargingGlow(batteryPct < 15 ? "RED" : (batteryPct >= 85 ? "GREEN" : "YELLOW"));
+            } else if (isCharging && !notified80ThisCharge && prevPct < 85 && batteryPct >= 85) {
+                notified80ThisCharge = true;
+                triggerChargingGlow("GREEN");
+            }
+        }
+    };
+
+    private void triggerChargingGlow(String color) {
+        if (prefs == null || !prefs.getBoolean(LedController.KEY_CHARGING_LED_ENABLED, false)) return;
+        if (LedController.isTallyRunning()) return;
+        boolean respectDnd = prefs.getBoolean(LedController.KEY_RESPECT_DND, true);
+        if (respectDnd) {
+            int filter = getCurrentInterruptionFilter();
+            if (filter != INTERRUPTION_FILTER_ALL && filter != INTERRUPTION_FILTER_UNKNOWN) return;
+        }
+        LedController.solidColor(this, color, 3000);
+    }
+
     private final SharedPreferences.OnSharedPreferenceChangeListener prefListener = (sp, key) -> {
         if (LedController.KEY_REC_TALLY_ENABLED.equals(key)) {
             evaluateRecTally();
@@ -62,9 +112,7 @@ public class NotifLedService extends NotificationListenerService {
 
         cameraManager = (CameraManager) getSystemService(Context.CAMERA_SERVICE);
         if (cameraManager != null) {
-            try {
-                cameraManager.registerAvailabilityCallback(camCallback, mainHandler);
-            } catch (Exception ignored) {}
+            try { cameraManager.registerAvailabilityCallback(camCallback, mainHandler); } catch (Exception ignored) {}
         }
 
         audioManager = (AudioManager) getSystemService(Context.AUDIO_SERVICE);
@@ -75,11 +123,27 @@ public class NotifLedService extends NotificationListenerService {
                 audioManager.registerAudioRecordingCallback(audioCallback, mainHandler);
             } catch (Exception ignored) {}
         }
+
+        IntentFilter pf = new IntentFilter();
+        pf.addAction(Intent.ACTION_BATTERY_CHANGED);
+        pf.addAction(Intent.ACTION_POWER_CONNECTED);
+        pf.addAction(Intent.ACTION_POWER_DISCONNECTED);
+        Intent sticky = registerReceiver(powerReceiver, pf);
+        if (sticky != null) {
+            int status = sticky.getIntExtra(BatteryManager.EXTRA_STATUS, -1);
+            isCharging = (status == BatteryManager.BATTERY_STATUS_CHARGING
+                    || status == BatteryManager.BATTERY_STATUS_FULL);
+            int level = sticky.getIntExtra(BatteryManager.EXTRA_LEVEL, -1);
+            int scale = sticky.getIntExtra(BatteryManager.EXTRA_SCALE, 100);
+            if (level >= 0 && scale > 0) batteryPct = (level * 100) / scale;
+            notified80ThisCharge = (batteryPct >= 85);
+        }
     }
 
     @Override
     public void onDestroy() {
         LedController.stopRecTally();
+        try { unregisterReceiver(powerReceiver); } catch (Exception ignored) {}
         if (prefs != null) prefs.unregisterOnSharedPreferenceChangeListener(prefListener);
         if (cameraManager != null) {
             try { cameraManager.unregisterAvailabilityCallback(camCallback); } catch (Exception ignored) {}
@@ -121,7 +185,6 @@ public class NotifLedService extends NotificationListenerService {
     @Override
     public void onNotificationPosted(StatusBarNotification sbn) {
         if (sbn == null) return;
-        // Don't interrupt active REC tally light
         if (LedController.isTallyRunning()) return;
         Notification n = sbn.getNotification();
         String pkg = sbn.getPackageName();
@@ -131,7 +194,6 @@ public class NotifLedService extends NotificationListenerService {
         if (sbn.isOngoing() && !isCall) return;
         if (n != null && (n.flags & Notification.FLAG_GROUP_SUMMARY) != 0) return;
 
-        // Ignore silent/system/screenshot/progress noise notifications
         if (IGNORED_SYSTEM_PKGS.contains(pkg)) return;
         if (n != null && !isCall) {
             String cat = n.category;
@@ -161,7 +223,6 @@ public class NotifLedService extends NotificationListenerService {
             if (pm != null && pm.isInteractive()) return;
         }
 
-        // Check Custom Keyword / Caller Pattern Rules first!
         String title = "";
         String text = "";
         if (n != null && n.extras != null) {
@@ -172,16 +233,28 @@ public class NotifLedService extends NotificationListenerService {
             if (cbig != null) text = cbig.toString();
             else if (cx != null) text = cx.toString();
         }
-        PatternStore.Rule matched = PatternStore.findMatchingRule(this, pkg, title, text);
-        if (matched != null) {
-            LedController.playPattern(this, matched.steps, matched.repeatCount);
-            return;
+
+        final PatternStore.Rule matched = PatternStore.findMatchingRule(this, pkg, title, text);
+        final String fallbackColor = sp.getString(LedController.PREFIX_APP + pkg,
+                sp.getString(LedController.KEY_DEFAULT_COLOR, "OFF"));
+
+        if (matched == null && (fallbackColor == null || "OFF".equals(fallbackColor))) return;
+
+        Runnable fireLed = () -> {
+            if (matched != null) {
+                LedController.playPattern(NotifLedService.this, matched.steps, matched.repeatCount);
+            } else {
+                LedController.triggerNotificationLed(NotifLedService.this, fallbackColor);
+            }
+        };
+
+        boolean faceDownOnly = sp.getBoolean(LedController.KEY_FACE_DOWN_ONLY, false);
+        if (faceDownOnly) {
+            LedController.checkFaceDown(this, isDown -> {
+                if (isDown) fireLed.run();
+            });
+        } else {
+            fireLed.run();
         }
-
-        String defaultColor = sp.getString(LedController.KEY_DEFAULT_COLOR, "OFF");
-        String color = sp.getString(LedController.PREFIX_APP + pkg, defaultColor);
-        if (color == null || "OFF".equals(color)) return;
-
-        LedController.triggerNotificationLed(this, color);
     }
 }

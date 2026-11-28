@@ -22,7 +22,9 @@ public class LedController {
     public static final String PREFS_NAME = "s10_rear_led";
     public static final String KEY_NOTIF_ENABLED = "notif_enabled";
     public static final String KEY_REC_TALLY_ENABLED = "rec_tally_enabled";
+    public static final String KEY_CHARGING_LED_ENABLED = "charging_led_enabled";
     public static final String KEY_SCREEN_OFF_ONLY = "screen_off_only";
+    public static final String KEY_FACE_DOWN_ONLY = "face_down_only";
     public static final String KEY_RESPECT_DND = "respect_dnd";
     public static final String KEY_NOTIF_STYLE = "notif_style"; // "BLINK" or "SOLID"
     public static final String KEY_BLINK_COUNT = "blink_count";
@@ -127,6 +129,42 @@ public class LedController {
         if (!tallyRunning) return;
         tallyRunning = false;
         stopNotificationLed();
+    }
+
+    public interface FaceDownCallback {
+        void onResult(boolean isFaceDown);
+    }
+
+    /**
+     * Zero-idle-battery one-shot check: grabs 1 accelerometer sample (~20-50ms)
+     * to see if the phone is lying screen-down (z < -7.0 m/s^2).
+     */
+    public static void checkFaceDown(Context ctx, FaceDownCallback cb) {
+        final SensorManager sm = (SensorManager) ctx.getApplicationContext().getSystemService(Context.SENSOR_SERVICE);
+        if (sm == null) { cb.onResult(true); return; }
+        final Sensor accel = sm.getDefaultSensor(Sensor.TYPE_ACCELEROMETER);
+        if (accel == null) { cb.onResult(true); return; }
+
+        final boolean[] done = {false};
+        final SensorEventListener l = new SensorEventListener() {
+            @Override
+            public void onSensorChanged(SensorEvent event) {
+                if (done[0]) return;
+                done[0] = true;
+                sm.unregisterListener(this);
+                boolean faceDown = event.values != null && event.values.length >= 3 && event.values[2] < -7.0f;
+                cb.onResult(faceDown);
+            }
+            @Override public void onAccuracyChanged(Sensor sensor, int accuracy) {}
+        };
+        sm.registerListener(l, accel, SensorManager.SENSOR_DELAY_FASTEST);
+        ledHandler.postDelayed(() -> {
+            if (!done[0]) {
+                done[0] = true;
+                sm.unregisterListener(l);
+                cb.onResult(false);
+            }
+        }, 250);
     }
 
     public static synchronized void stopNotificationLed() {
