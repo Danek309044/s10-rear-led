@@ -19,6 +19,7 @@ public class LedController {
 
     public static final String PREFS_NAME = "s10_rear_led";
     public static final String KEY_NOTIF_ENABLED = "notif_enabled";
+    public static final String KEY_REC_TALLY_ENABLED = "rec_tally_enabled";
     public static final String KEY_SCREEN_OFF_ONLY = "screen_off_only";
     public static final String KEY_RESPECT_DND = "respect_dnd";
     public static final String KEY_NOTIF_STYLE = "notif_style"; // "BLINK" or "SOLID"
@@ -81,13 +82,53 @@ public class LedController {
     private static Runnable activeTask = null;
     private static SensorManager activeSm = null;
     private static PowerManager.WakeLock activeWl = null;
+    private static boolean tallyRunning = false;
 
     private static final SensorEventListener notifListener = new SensorEventListener() {
         @Override public void onSensorChanged(SensorEvent event) {}
         @Override public void onAccuracyChanged(Sensor sensor, int accuracy) {}
     };
 
+    public static synchronized boolean isTallyRunning() {
+        return tallyRunning;
+    }
+
+    public static synchronized void startRecTally(Context ctx) {
+        if (tallyRunning) return;
+        stopNotificationLed();
+        final SensorManager sm = (SensorManager) ctx.getApplicationContext().getSystemService(Context.SENSOR_SERVICE);
+        if (sm == null) return;
+        final Sensor sRed = sm.getDefaultSensor(SENSOR_RED);
+        if (sRed == null) return;
+
+        activeSm = sm;
+        tallyRunning = true;
+        final boolean[] on = {false};
+
+        activeTask = new Runnable() {
+            @Override
+            public void run() {
+                if (!tallyRunning) return;
+                on[0] = !on[0];
+                if (on[0]) {
+                    sm.registerListener(notifListener, sRed, SensorManager.SENSOR_DELAY_FASTEST);
+                } else {
+                    sm.unregisterListener(notifListener);
+                }
+                ledHandler.postDelayed(this, 600);
+            }
+        };
+        ledHandler.post(activeTask);
+    }
+
+    public static synchronized void stopRecTally() {
+        if (!tallyRunning) return;
+        tallyRunning = false;
+        stopNotificationLed();
+    }
+
     public static synchronized void stopNotificationLed() {
+        tallyRunning = false;
         if (activeTask != null) {
             ledHandler.removeCallbacks(activeTask);
             activeTask = null;

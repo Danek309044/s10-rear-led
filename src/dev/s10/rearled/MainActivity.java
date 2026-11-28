@@ -46,7 +46,7 @@ public class MainActivity extends Activity {
     private boolean strobeR = true, strobeG = false, strobeB = false, strobeIr = false;
 
     private final Handler handler = new Handler(Looper.getMainLooper());
-    private OneUiKit.OneUiSwitch notifSwitch;
+    private OneUiKit.OneUiSwitch notifSwitch, recTallySwitch;
     private View tileRed, tileGreen, tileBlue, tileIr;
     private TextView lblPolice, lblRainbow, lblStrobe;
     private LinearLayout radioPoliceWrap, radioRainbowWrap, radioStrobeWrap;
@@ -110,6 +110,9 @@ public class MainActivity extends Activity {
         super.onResume();
         if (notifSwitch != null) {
             notifSwitch.setChecked(prefs.getBoolean(LedController.KEY_NOTIF_ENABLED, true));
+        }
+        if (recTallySwitch != null) {
+            recTallySwitch.setChecked(prefs.getBoolean(LedController.KEY_REC_TALLY_ENABLED, false));
         }
     }
 
@@ -196,7 +199,7 @@ public class MainActivity extends Activity {
                 } else if (item.getItemId() == 2) {
                     startActivity(new Intent(this, AppPickerActivity.class));
                 } else {
-                    Toast.makeText(this, "Rear LED v0.8 • MAX86915 Optical RGB+IR", Toast.LENGTH_SHORT).show();
+                    Toast.makeText(this, "Rear LED v0.9 • MAX86915 Optical RGB+IR", Toast.LENGTH_SHORT).show();
                 }
                 return true;
             });
@@ -238,6 +241,42 @@ public class MainActivity extends Activity {
         notifCard.addView(notifRow);
         notifCard.setOnClickListener(v -> startActivity(new Intent(this, NotifSettingsActivity.class)));
         content.addView(notifCard);
+
+        // === CARD 1B: RECORDING INDICATOR (REC Tally Light) ===
+        LinearLayout recCard = OneUiKit.makeCard(this);
+        recCard.setBackground(OneUiKit.ripple(this, OneUiKit.rounded(this, OneUiKit.card(this), 26, 0, 0), 26));
+        LinearLayout recRow = new LinearLayout(this);
+        recRow.setOrientation(LinearLayout.HORIZONTAL);
+        recRow.setGravity(Gravity.CENTER_VERTICAL);
+        recRow.setPadding(OneUiKit.dp(this, 22), OneUiKit.dp(this, 14), OneUiKit.dp(this, 18), OneUiKit.dp(this, 14));
+
+        LinearLayout recTextCol = new LinearLayout(this);
+        recTextCol.setOrientation(LinearLayout.VERTICAL);
+        recTextCol.setLayoutParams(new LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f));
+
+        TextView recTitle = new TextView(this);
+        recTitle.setText("Recording indicator");
+        recTitle.setTextColor(OneUiKit.textPrimary(this));
+        recTitle.setTextSize(TypedValue.COMPLEX_UNIT_SP, 17);
+        recTextCol.addView(recTitle);
+
+        TextView recSub = new TextView(this);
+        recSub.setText("Blink red LED while recording video");
+        recSub.setTextColor(OneUiKit.textSub(this));
+        recSub.setTextSize(TypedValue.COMPLEX_UNIT_SP, 13);
+        recSub.setPadding(0, OneUiKit.dp(this, 2), 0, 0);
+        recTextCol.addView(recSub);
+        recRow.addView(recTextCol);
+
+        recTallySwitch = new OneUiKit.OneUiSwitch(this);
+        recTallySwitch.setChecked(prefs.getBoolean(LedController.KEY_REC_TALLY_ENABLED, false));
+        recTallySwitch.setOnCheckedChangeListener((sw, isChecked) ->
+                prefs.edit().putBoolean(LedController.KEY_REC_TALLY_ENABLED, isChecked).apply());
+        recRow.addView(recTallySwitch);
+
+        recCard.addView(recRow);
+        recCard.setOnClickListener(v -> recTallySwitch.toggle());
+        content.addView(recCard);
 
         // === CARD 2: MANUAL LED CONTROL (Clean 4 Squircles + Divider + Centered "Turn off") ===
         content.addView(OneUiKit.makeSubheader(this, "Manual LED Control"));

@@ -7,6 +7,7 @@ Control the hidden **MAX86915** optical RGB + IR LEDs on the back of a **Samsung
 - **Manual LED Control:** Toggle Red (`65572`), Green (`65573`), Blue (`65574`), and IR (`65571`) individually or combine them for Yellow, Cyan, Magenta, and White.
 - **Effects:** Police strobe, 7-color Rainbow cycle, and custom-color Strobe with adjustable speed.
 - **Per-App Rear Notification LED:** Blink or shine a solid color for a custom duration when notifications arrive from specific apps (with **Only when screen is off** and **Respect Do Not Disturb** toggles).
+- **Recording Indicator (REC Tally Light):** Automatically blinks the rear Red LED like a camcorder REC light whenever you're recording video (detects active camera + microphone with zero root).
 - **One UI 4.1 UI:** Collapsing reachability headers, OLED black Dark Mode + Light Mode, Samsung squircle tiles, 4-dot loader, and native press ripples.
 
 ## Requirements
