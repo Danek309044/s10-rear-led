@@ -7,7 +7,7 @@ Control the hidden **MAX86915** optical RGB + IR LEDs on the back of a **Samsung
 ## Screenshots
 | Home | Notifications LED | Custom Patterns | Sensor Monitor |
 | :---: | :---: | :---: | :---: |
-| ![Home](docs/screenshots/home.png) | ![Notifications LED](docs/screenshots/notifications.png) | ![Custom Patterns](docs/screenshots/pattern-editor.png) | ![Sensor Monitor](docs/screenshots/sensor-monitor.png) |
+| <img src="docs/screenshots/home.png" width="200" alt="Home" /> | <img src="docs/screenshots/notifications.png" width="200" alt="Notifications LED" /> | <img src="docs/screenshots/pattern-editor.png" width="200" alt="Custom Patterns" /> | <img src="docs/screenshots/sensor-monitor.png" width="200" alt="Sensor Monitor" /> |
 
 ## Features
 - **Manual LED Control:** Toggle Red (`65572`), Green (`65573`), Blue (`65574`), and IR (`65571`) individually or combine them for Yellow, Cyan, Magenta, and White.
