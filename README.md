@@ -1,0 +1,21 @@
+# S10 Rear LED
+
+Control the hidden **MAX86915** optical RGB + IR LEDs on the back of a **Samsung Galaxy S10** — without root — styled in authentic **One UI 4.1** (Dark & Light mode).
+
+## Features
+- **Manual LED Control:** Toggle Red (`65572`), Green (`65573`), Blue (`65574`), and IR (`65571`) individually or combine them for Yellow, Cyan, Magenta, and White.
+- **Effects:** Police strobe, 7-color Rainbow cycle, and custom-color Strobe with adjustable speed.
+- **Per-App Rear Notification LED:** Blink or shine a solid color for a custom duration when notifications arrive from specific apps (with **Only when screen is off** and **Respect Do Not Disturb** toggles).
+- **One UI 4.1 UI:** Collapsing reachability headers, OLED black Dark Mode + Light Mode, Samsung squircle tiles, 4-dot loader, and native press ripples.
+
+## Requirements
+- Samsung Galaxy S10 (`SM-G973F` or compatible MAX86915 device)
+- `BODY_SENSORS` permission (prompted on launch)
+- Notification Access (for Rear Notification LED)
+- Recommended: Set Battery to **Unrestricted** so One UI doesn't sleep the notification listener.
+
+## Building from Source
+Requires Android SDK (`build-tools\36.1.0`, `platforms\android-34`) and JDK (e.g. Android Studio JBR):
+```powershell
+.\build.ps1
+```

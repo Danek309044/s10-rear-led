@@ -1,0 +1,196 @@
+package dev.s10.rearled;
+
+import android.content.Context;
+import android.content.SharedPreferences;
+import android.graphics.Color;
+import android.hardware.Sensor;
+import android.hardware.SensorEvent;
+import android.hardware.SensorEventListener;
+import android.hardware.SensorManager;
+import android.os.Handler;
+import android.os.Looper;
+import android.os.PowerManager;
+
+public class LedController {
+    public static final int SENSOR_IR    = 65571;
+    public static final int SENSOR_RED   = 65572;
+    public static final int SENSOR_GREEN = 65573;
+    public static final int SENSOR_BLUE  = 65574;
+
+    public static final String PREFS_NAME = "s10_rear_led";
+    public static final String KEY_NOTIF_ENABLED = "notif_enabled";
+    public static final String KEY_SCREEN_OFF_ONLY = "screen_off_only";
+    public static final String KEY_RESPECT_DND = "respect_dnd";
+    public static final String KEY_NOTIF_STYLE = "notif_style"; // "BLINK" or "SOLID"
+    public static final String KEY_BLINK_COUNT = "blink_count";
+    public static final String KEY_BLINK_ON_MS = "blink_on_ms"; // 200ms - 3000ms
+    public static final String KEY_SOLID_SECONDS = "solid_seconds"; // 1s - 15s
+    public static final String KEY_DEFAULT_COLOR = "default_color";
+    public static final String PREFIX_APP = "app_color_";
+
+    public static final String[] COLORS = {
+        "OFF", "RED", "GREEN", "BLUE", "YELLOW", "CYAN", "MAGENTA", "WHITE"
+    };
+
+    public static int colorToUiHex(String name) {
+        if (name == null) return Color.parseColor("#2B2B2E");
+        switch (name) {
+            case "RED":     return Color.parseColor("#FF3B30");
+            case "GREEN":   return Color.parseColor("#34C759");
+            case "BLUE":    return Color.parseColor("#3E91FF");
+            case "YELLOW":  return Color.parseColor("#FFD60A");
+            case "CYAN":    return Color.parseColor("#32ADE6");
+            case "MAGENTA": return Color.parseColor("#FF2D55");
+            case "WHITE":   return Color.parseColor("#E5E5EA");
+            default:        return Color.parseColor("#2B2B2E");
+        }
+    }
+
+    public static String colorDisplayName(String name) {
+        if (name == null || "OFF".equals(name)) return "Off";
+        return name.substring(0, 1).toUpperCase() + name.substring(1).toLowerCase();
+    }
+
+    public static void ensureDefaults(Context ctx) {
+        SharedPreferences sp = ctx.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE);
+        if (!sp.getBoolean("defaults_init_v2", false)) {
+            SharedPreferences.Editor e = sp.edit();
+            e.putBoolean("defaults_init_v2", true);
+            e.putBoolean(KEY_NOTIF_ENABLED, true);
+            e.putBoolean(KEY_SCREEN_OFF_ONLY, true);
+            e.putBoolean(KEY_RESPECT_DND, true);
+            e.putString(KEY_NOTIF_STYLE, "BLINK");
+            e.putInt(KEY_BLINK_COUNT, 4);
+            e.putInt(KEY_BLINK_ON_MS, 400);
+            e.putInt(KEY_SOLID_SECONDS, 3);
+            e.putString(KEY_DEFAULT_COLOR, "OFF");
+            e.putString(PREFIX_APP + "com.discord", "BLUE");
+            e.putString(PREFIX_APP + "com.whatsapp", "GREEN");
+            e.putString(PREFIX_APP + "com.instagram.android", "MAGENTA");
+            e.putString(PREFIX_APP + "com.snapchat.android", "YELLOW");
+            e.putString(PREFIX_APP + "org.telegram.messenger", "CYAN");
+            e.putString(PREFIX_APP + "com.google.android.apps.messaging", "RED");
+            e.putString(PREFIX_APP + "com.google.android.gm", "RED");
+            e.putString(PREFIX_APP + "network.loki.messenger", "GREEN");
+            e.putString(PREFIX_APP + "com.bluebubbles.messaging", "BLUE");
+            e.apply();
+        }
+    }
+
+    private static final Handler ledHandler = new Handler(Looper.getMainLooper());
+    private static Runnable activeTask = null;
+    private static SensorManager activeSm = null;
+    private static PowerManager.WakeLock activeWl = null;
+
+    private static final SensorEventListener notifListener = new SensorEventListener() {
+        @Override public void onSensorChanged(SensorEvent event) {}
+        @Override public void onAccuracyChanged(Sensor sensor, int accuracy) {}
+    };
+
+    public static synchronized void stopNotificationLed() {
+        if (activeTask != null) {
+            ledHandler.removeCallbacks(activeTask);
+            activeTask = null;
+        }
+        if (activeSm != null) {
+            try { activeSm.unregisterListener(notifListener); } catch (Exception ignored) {}
+        }
+        if (activeWl != null && activeWl.isHeld()) {
+            try { activeWl.release(); } catch (Exception ignored) {}
+        }
+        activeWl = null;
+    }
+
+    public static synchronized void triggerNotificationLed(Context ctx, String colorName) {
+        if (colorName == null || "OFF".equals(colorName)) return;
+        SharedPreferences sp = ctx.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE);
+        String style = sp.getString(KEY_NOTIF_STYLE, "BLINK");
+        if ("SOLID".equals(style)) {
+            int secs = Math.max(1, sp.getInt(KEY_SOLID_SECONDS, 3));
+            solidColor(ctx, colorName, secs * 1000L);
+        } else {
+            int blinks = Math.max(1, sp.getInt(KEY_BLINK_COUNT, 4));
+            int onMs = Math.max(200, sp.getInt(KEY_BLINK_ON_MS, 400));
+            blinkColor(ctx, colorName, blinks, onMs, 220);
+        }
+    }
+
+    public static synchronized void solidColor(Context ctx, String colorName, long durationMs) {
+        if (colorName == null || "OFF".equals(colorName) || durationMs <= 0) return;
+        stopNotificationLed();
+
+        final SensorManager sm = (SensorManager) ctx.getApplicationContext().getSystemService(Context.SENSOR_SERVICE);
+        if (sm == null) return;
+        activeSm = sm;
+
+        final boolean useR = "RED".equals(colorName) || "YELLOW".equals(colorName) || "MAGENTA".equals(colorName) || "WHITE".equals(colorName);
+        final boolean useG = "GREEN".equals(colorName) || "YELLOW".equals(colorName) || "CYAN".equals(colorName) || "WHITE".equals(colorName);
+        final boolean useB = "BLUE".equals(colorName) || "CYAN".equals(colorName) || "MAGENTA".equals(colorName) || "WHITE".equals(colorName);
+
+        final Sensor sR = useR ? sm.getDefaultSensor(SENSOR_RED) : null;
+        final Sensor sG = useG ? sm.getDefaultSensor(SENSOR_GREEN) : null;
+        final Sensor sB = useB ? sm.getDefaultSensor(SENSOR_BLUE) : null;
+
+        PowerManager pm = (PowerManager) ctx.getApplicationContext().getSystemService(Context.POWER_SERVICE);
+        if (pm != null) {
+            activeWl = pm.newWakeLock(PowerManager.PARTIAL_WAKE_LOCK, "s10rearled:solid");
+            activeWl.acquire(durationMs + 1000L);
+        }
+
+        if (sR != null) sm.registerListener(notifListener, sR, SensorManager.SENSOR_DELAY_FASTEST);
+        if (sG != null) sm.registerListener(notifListener, sG, SensorManager.SENSOR_DELAY_FASTEST);
+        if (sB != null) sm.registerListener(notifListener, sB, SensorManager.SENSOR_DELAY_FASTEST);
+
+        activeTask = LedController::stopNotificationLed;
+        ledHandler.postDelayed(activeTask, durationMs);
+    }
+
+    public static synchronized void blinkColor(Context ctx, String colorName, int blinks, int onMs, int offMs) {
+        if (colorName == null || "OFF".equals(colorName) || blinks <= 0) return;
+        stopNotificationLed();
+
+        final SensorManager sm = (SensorManager) ctx.getApplicationContext().getSystemService(Context.SENSOR_SERVICE);
+        if (sm == null) return;
+        activeSm = sm;
+
+        final boolean useR = "RED".equals(colorName) || "YELLOW".equals(colorName) || "MAGENTA".equals(colorName) || "WHITE".equals(colorName);
+        final boolean useG = "GREEN".equals(colorName) || "YELLOW".equals(colorName) || "CYAN".equals(colorName) || "WHITE".equals(colorName);
+        final boolean useB = "BLUE".equals(colorName) || "CYAN".equals(colorName) || "MAGENTA".equals(colorName) || "WHITE".equals(colorName);
+
+        final Sensor sR = useR ? sm.getDefaultSensor(SENSOR_RED) : null;
+        final Sensor sG = useG ? sm.getDefaultSensor(SENSOR_GREEN) : null;
+        final Sensor sB = useB ? sm.getDefaultSensor(SENSOR_BLUE) : null;
+
+        PowerManager pm = (PowerManager) ctx.getApplicationContext().getSystemService(Context.POWER_SERVICE);
+        if (pm != null) {
+            activeWl = pm.newWakeLock(PowerManager.PARTIAL_WAKE_LOCK, "s10rearled:notifblink");
+            long maxMs = (long) blinks * (onMs + offMs) + 1000L;
+            activeWl.acquire(maxMs);
+        }
+
+        final int totalSteps = blinks * 2;
+        final int[] step = {0};
+
+        activeTask = new Runnable() {
+            @Override
+            public void run() {
+                if (step[0] >= totalSteps) {
+                    stopNotificationLed();
+                    return;
+                }
+                boolean turnOn = (step[0] % 2 == 0);
+                step[0]++;
+                if (turnOn) {
+                    if (sR != null) sm.registerListener(notifListener, sR, SensorManager.SENSOR_DELAY_FASTEST);
+                    if (sG != null) sm.registerListener(notifListener, sG, SensorManager.SENSOR_DELAY_FASTEST);
+                    if (sB != null) sm.registerListener(notifListener, sB, SensorManager.SENSOR_DELAY_FASTEST);
+                    ledHandler.postDelayed(this, onMs);
+                } else {
+                    sm.unregisterListener(notifListener);
+                    ledHandler.postDelayed(this, offMs);
+                }
+            }
+        };
+        ledHandler.post(activeTask);
+    }
+}
