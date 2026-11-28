@@ -312,40 +312,15 @@ public class NotifSettingsActivity extends Activity {
 
         content.addView(styleCard);
 
-        // === CARD 3: OPTIONS ===
-        content.addView(OneUiKit.makeSubheader(this, "Options"));
-        LinearLayout optCard = OneUiKit.makeCard(this);
-
-        OneUiKit.OneUiSwitch swScreenOff = new OneUiKit.OneUiSwitch(this);
-        swScreenOff.setChecked(prefs.getBoolean(LedController.KEY_SCREEN_OFF_ONLY, true));
-        swScreenOff.setOnCheckedChangeListener((sw, isChecked) ->
-                prefs.edit().putBoolean(LedController.KEY_SCREEN_OFF_ONLY, isChecked).apply());
-        optCard.addView(makeRow("Only when screen is off", "Don't light up while using your phone", swScreenOff,
-                v -> swScreenOff.toggle()));
-        optCard.addView(OneUiKit.makeDivider(this));
-
-        OneUiKit.OneUiSwitch swFaceDown = new OneUiKit.OneUiSwitch(this);
-        swFaceDown.setChecked(prefs.getBoolean(LedController.KEY_FACE_DOWN_ONLY, false));
-        swFaceDown.setOnCheckedChangeListener((sw, isChecked) ->
-                prefs.edit().putBoolean(LedController.KEY_FACE_DOWN_ONLY, isChecked).apply());
-        optCard.addView(makeRow("Only when face down", "Only blink when screen is facing down", swFaceDown,
-                v -> swFaceDown.toggle()));
-        optCard.addView(OneUiKit.makeDivider(this));
-
-        OneUiKit.OneUiSwitch swDnd = new OneUiKit.OneUiSwitch(this);
-        swDnd.setChecked(prefs.getBoolean(LedController.KEY_RESPECT_DND, true));
-        swDnd.setOnCheckedChangeListener((sw, isChecked) ->
-                prefs.edit().putBoolean(LedController.KEY_RESPECT_DND, isChecked).apply());
-        optCard.addView(makeRow("Respect Do Not Disturb", "Don't light up while Do Not Disturb is on", swDnd,
-                v -> swDnd.toggle()));
-        optCard.addView(OneUiKit.makeDivider(this));
-
-        LinearLayout accessRow = makeRow("Notification access", "Checking...", null,
-                v -> startActivity(new Intent(Settings.ACTION_NOTIFICATION_LISTENER_SETTINGS)));
-        accessSub = accessRow.findViewWithTag("sub");
-        optCard.addView(accessRow);
-
-        content.addView(optCard);
+        // === CARD 3: QUICK LINK TO GLOBAL LIGHTING RULES ===
+        LinearLayout moreCard = OneUiKit.makeCard(this);
+        TextView chevron3 = new TextView(this);
+        chevron3.setText("›");
+        chevron3.setTextColor(OneUiKit.textSub(this));
+        chevron3.setTextSize(TypedValue.COMPLEX_UNIT_SP, 22);
+        moreCard.addView(makeRow("Lighting rules & DND", "Screen off, face down, quiet hours", chevron3,
+                v -> startActivity(new Intent(this, SettingsActivity.class))));
+        content.addView(moreCard);
 
         setContentView(scaffold.root);
         selectStyle(prefs.getString(LedController.KEY_NOTIF_STYLE, "BLINK"));

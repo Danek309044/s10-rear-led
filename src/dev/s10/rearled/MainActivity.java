@@ -221,10 +221,13 @@ public class MainActivity extends Activity {
         overflow.setBackground(OneUiKit.rippleCircle(this));
         overflow.setOnClickListener(v -> {
             PopupMenu menu = new PopupMenu(this, v);
-            menu.getMenu().add(0, 1, 0, "Sensor monitor");
-            menu.getMenu().add(0, 2, 1, "About Rear LED");
+            menu.getMenu().add(0, 1, 0, "Settings");
+            menu.getMenu().add(0, 2, 1, "Sensor monitor");
+            menu.getMenu().add(0, 3, 2, "About Rear LED");
             menu.setOnMenuItemClickListener(item -> {
                 if (item.getItemId() == 1) {
+                    startActivity(new Intent(this, SettingsActivity.class));
+                } else if (item.getItemId() == 2) {
                     startActivity(new Intent(this, SensorMonitorActivity.class));
                 } else {
                     startActivity(new Intent(this, AboutActivity.class));

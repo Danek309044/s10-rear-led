@@ -146,6 +146,39 @@ public class PatternEditorActivity extends Activity {
 
         appRow.setOnClickListener(v -> showQuickAppPicker());
         trigCard.addView(appRow);
+        trigCard.addView(OneUiKit.makeDivider(this));
+
+        // Bypass DND & Quiet hours row
+        LinearLayout bypassRow = new LinearLayout(this);
+        bypassRow.setOrientation(LinearLayout.HORIZONTAL);
+        bypassRow.setGravity(Gravity.CENTER_VERTICAL);
+        bypassRow.setBackground(OneUiKit.rippleBottom(this, 26));
+        bypassRow.setPadding(OneUiKit.dp(this, 22), OneUiKit.dp(this, 14), OneUiKit.dp(this, 18), OneUiKit.dp(this, 14));
+
+        LinearLayout bpCol = new LinearLayout(this);
+        bpCol.setOrientation(LinearLayout.VERTICAL);
+        bpCol.setLayoutParams(new LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f));
+        TextView bpTitle = new TextView(this);
+        bpTitle.setText("Bypass DND & Quiet hours");
+        bpTitle.setTextColor(OneUiKit.textPrimary(this));
+        bpTitle.setTextSize(TypedValue.COMPLEX_UNIT_SP, 16);
+        bpCol.addView(bpTitle);
+
+        TextView bpSub = new TextView(this);
+        bpSub.setText("Still light up for VIP / urgent alerts");
+        bpSub.setTextColor(OneUiKit.textSub(this));
+        bpSub.setTextSize(TypedValue.COMPLEX_UNIT_SP, 13);
+        bpSub.setPadding(0, OneUiKit.dp(this, 2), 0, 0);
+        bpCol.addView(bpSub);
+        bypassRow.addView(bpCol);
+
+        OneUiKit.OneUiSwitch swBypass = new OneUiKit.OneUiSwitch(this);
+        swBypass.setChecked(rule.bypassDnd);
+        swBypass.setOnCheckedChangeListener((sw, on) -> rule.bypassDnd = on);
+        bypassRow.addView(swBypass);
+        bypassRow.setOnClickListener(v -> swBypass.toggle());
+        trigCard.addView(bypassRow);
+
         content.addView(trigCard);
 
         // === CARD 2: PATTERN STEPS ===

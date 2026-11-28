@@ -26,6 +26,9 @@ public class LedController {
     public static final String KEY_SCREEN_OFF_ONLY = "screen_off_only";
     public static final String KEY_FACE_DOWN_ONLY = "face_down_only";
     public static final String KEY_RESPECT_DND = "respect_dnd";
+    public static final String KEY_QUIET_HOURS_ENABLED = "quiet_hours_enabled";
+    public static final String KEY_QUIET_START_MIN = "quiet_start_min"; // minutes since midnight, default 23*60=1380
+    public static final String KEY_QUIET_END_MIN = "quiet_end_min";     // minutes since midnight, default 7*60=420
     public static final String KEY_NOTIF_STYLE = "notif_style"; // "BLINK" or "SOLID"
     public static final String KEY_BLINK_COUNT = "blink_count";
     public static final String KEY_BLINK_ON_MS = "blink_on_ms"; // 200ms - 3000ms
@@ -165,6 +168,22 @@ public class LedController {
                 cb.onResult(false);
             }
         }, 250);
+    }
+
+    public static boolean isInQuietHours(Context ctx) {
+        SharedPreferences sp = ctx.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE);
+        if (!sp.getBoolean(KEY_QUIET_HOURS_ENABLED, false)) return false;
+        int start = sp.getInt(KEY_QUIET_START_MIN, 23 * 60);
+        int end = sp.getInt(KEY_QUIET_END_MIN, 7 * 60);
+        java.util.Calendar cal = java.util.Calendar.getInstance();
+        int now = cal.get(java.util.Calendar.HOUR_OF_DAY) * 60 + cal.get(java.util.Calendar.MINUTE);
+        if (start == end) return false;
+        if (start < end) {
+            return now >= start && now < end;
+        } else {
+            // Overnight span e.g. 23:00 -> 07:00
+            return now >= start || now < end;
+        }
     }
 
     public static synchronized void stopNotificationLed() {

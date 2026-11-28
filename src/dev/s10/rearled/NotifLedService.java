@@ -89,6 +89,7 @@ public class NotifLedService extends NotificationListenerService {
     private void triggerChargingGlow(String color) {
         if (prefs == null || !prefs.getBoolean(LedController.KEY_CHARGING_LED_ENABLED, false)) return;
         if (LedController.isTallyRunning()) return;
+        if (LedController.isInQuietHours(this)) return;
         boolean respectDnd = prefs.getBoolean(LedController.KEY_RESPECT_DND, true);
         if (respectDnd) {
             int filter = getCurrentInterruptionFilter();
@@ -209,20 +210,6 @@ public class NotifLedService extends NotificationListenerService {
         SharedPreferences sp = getSharedPreferences(LedController.PREFS_NAME, Context.MODE_PRIVATE);
         if (!sp.getBoolean(LedController.KEY_NOTIF_ENABLED, true)) return;
 
-        boolean respectDnd = sp.getBoolean(LedController.KEY_RESPECT_DND, true);
-        if (respectDnd) {
-            int filter = getCurrentInterruptionFilter();
-            if (filter != INTERRUPTION_FILTER_ALL && filter != INTERRUPTION_FILTER_UNKNOWN) {
-                return;
-            }
-        }
-
-        boolean screenOffOnly = sp.getBoolean(LedController.KEY_SCREEN_OFF_ONLY, true);
-        if (screenOffOnly) {
-            PowerManager pm = (PowerManager) getSystemService(Context.POWER_SERVICE);
-            if (pm != null && pm.isInteractive()) return;
-        }
-
         String title = "";
         String text = "";
         if (n != null && n.extras != null) {
@@ -235,6 +222,25 @@ public class NotifLedService extends NotificationListenerService {
         }
 
         final PatternStore.Rule matched = PatternStore.findMatchingRule(this, pkg, title, text);
+        boolean bypassQuiet = (matched != null && matched.bypassDnd);
+
+        if (!bypassQuiet) {
+            if (LedController.isInQuietHours(this)) return;
+            boolean respectDnd = sp.getBoolean(LedController.KEY_RESPECT_DND, true);
+            if (respectDnd) {
+                int filter = getCurrentInterruptionFilter();
+                if (filter != INTERRUPTION_FILTER_ALL && filter != INTERRUPTION_FILTER_UNKNOWN) {
+                    return;
+                }
+            }
+        }
+
+        boolean screenOffOnly = sp.getBoolean(LedController.KEY_SCREEN_OFF_ONLY, true);
+        if (screenOffOnly) {
+            PowerManager pm = (PowerManager) getSystemService(Context.POWER_SERVICE);
+            if (pm != null && pm.isInteractive()) return;
+        }
+
         final String fallbackColor = sp.getString(LedController.PREFIX_APP + pkg,
                 sp.getString(LedController.KEY_DEFAULT_COLOR, "OFF"));
 

@@ -31,6 +31,7 @@ public class PatternStore {
         public List<String> packages; // empty = All apps
         public String appLabel;       // "All apps", single app name, or "3 apps"
         public boolean enabled;
+        public boolean bypassDnd;
         public int repeatCount;
         public List<Step> steps;
 
@@ -41,6 +42,7 @@ public class PatternStore {
             this.packages = new ArrayList<>();
             this.appLabel = "All apps";
             this.enabled = true;
+            this.bypassDnd = false;
             this.repeatCount = 2;
             this.steps = new ArrayList<>();
         }
@@ -71,6 +73,7 @@ public class PatternStore {
                 }
                 r.appLabel = o.optString("appLabel", r.packages.isEmpty() ? "All apps" : r.packages.size() + " apps");
                 r.enabled = o.optBoolean("enabled", true);
+                r.bypassDnd = o.optBoolean("bypassDnd", false);
                 r.repeatCount = Math.max(1, Math.min(5, o.optInt("repeatCount", 2)));
                 r.steps = new ArrayList<>();
                 JSONArray sa = o.optJSONArray("steps");
@@ -101,6 +104,7 @@ public class PatternStore {
                 o.put("packages", pa);
                 o.put("appLabel", r.appLabel == null ? "All apps" : r.appLabel);
                 o.put("enabled", r.enabled);
+                o.put("bypassDnd", r.bypassDnd);
                 o.put("repeatCount", r.repeatCount);
                 JSONArray sa = new JSONArray();
                 for (Step s : r.steps) {
