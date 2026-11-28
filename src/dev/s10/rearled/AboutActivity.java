@@ -43,7 +43,7 @@ public class AboutActivity extends Activity {
         heroCard.addView(name);
 
         TextView ver = new TextView(this);
-        ver.setText("Version 1.0");
+        ver.setText("Version 1.1");
         ver.setTextColor(OneUiKit.textSub(this));
         ver.setTextSize(TypedValue.COMPLEX_UNIT_SP, 14);
         heroCard.addView(ver);

@@ -2,8 +2,10 @@ package dev.s10.rearled;
 
 import android.Manifest;
 import android.app.Activity;
+import android.content.BroadcastReceiver;
 import android.content.Context;
 import android.content.Intent;
+import android.content.IntentFilter;
 import android.content.SharedPreferences;
 import android.content.pm.PackageManager;
 import android.graphics.Color;
@@ -12,6 +14,7 @@ import android.hardware.Sensor;
 import android.hardware.SensorEvent;
 import android.hardware.SensorEventListener;
 import android.hardware.SensorManager;
+import android.os.Build;
 import android.os.Bundle;
 import android.os.Handler;
 import android.os.Looper;
@@ -51,6 +54,16 @@ public class MainActivity extends Activity {
     private TextView lblPolice, lblRainbow, lblStrobe;
     private LinearLayout radioPoliceWrap, radioRainbowWrap, radioStrobeWrap;
     private TextView speedValue;
+
+    private final BroadcastReceiver turnOffReceiver = new BroadcastReceiver() {
+        @Override
+        public void onReceive(Context context, Intent intent) {
+            if (ManualLedNotifier.ACTION_TURN_OFF.equals(intent.getAction())) {
+                stopMode();
+                applyLeds(false, false, false, false);
+            }
+        }
+    };
 
     private final Runnable modeRunnable = new Runnable() {
         @Override
@@ -102,6 +115,12 @@ public class MainActivity extends Activity {
 
         buildUi();
         checkPermission();
+        IntentFilter filter = new IntentFilter(ManualLedNotifier.ACTION_TURN_OFF);
+        if (Build.VERSION.SDK_INT >= 33) {
+            registerReceiver(turnOffReceiver, filter, Context.RECEIVER_NOT_EXPORTED);
+        } else {
+            registerReceiver(turnOffReceiver, filter);
+        }
         updateUi();
     }
 
@@ -442,12 +461,16 @@ public class MainActivity extends Activity {
         radioRainbowWrap.addView(OneUiKit.makeRadioCircle(this, rbOn));
         radioStrobeWrap.removeAllViews();
         radioStrobeWrap.addView(OneUiKit.makeRadioCircle(this, sOn));
+
+        ManualLedNotifier.update(this, redOn, greenOn, blueOn, irOn, activeMode);
     }
 
     @Override
     protected void onDestroy() {
+        try { unregisterReceiver(turnOffReceiver); } catch (Exception ignored) {}
         stopMode();
         applyLeds(false, false, false, false);
+        ManualLedNotifier.clear(this);
         super.onDestroy();
     }
 }
