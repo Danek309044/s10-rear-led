@@ -630,18 +630,18 @@ public class MainActivity extends Activity {
         boolean dark = OneUiKit.isDark(this);
         int ring = dark ? Color.WHITE : OneUiKit.blue(this);
 
-        tileRed.setBackground(OneUiKit.squircle(this,
+        tileRed.setBackground(OneUiKit.circle(this,
                 redOn ? Color.parseColor("#FF3B30") : (dark ? Color.parseColor("#4A1B1B") : Color.parseColor("#FAD2CF")),
-                redOn ? 3 : 0, ring));
-        tileGreen.setBackground(OneUiKit.squircle(this,
+                redOn ? 2 : 0, ring));
+        tileGreen.setBackground(OneUiKit.circle(this,
                 greenOn ? Color.parseColor("#34C759") : (dark ? Color.parseColor("#1D4A1F") : Color.parseColor("#CEEAD6")),
-                greenOn ? 3 : 0, ring));
-        tileBlue.setBackground(OneUiKit.squircle(this,
+                greenOn ? 2 : 0, ring));
+        tileBlue.setBackground(OneUiKit.circle(this,
                 blueOn ? OneUiKit.blue(this) : (dark ? Color.parseColor("#18235E") : Color.parseColor("#D2E3FC")),
-                blueOn ? 3 : 0, ring));
-        tileIr.setBackground(OneUiKit.squircle(this,
+                blueOn ? 2 : 0, ring));
+        tileIr.setBackground(OneUiKit.circle(this,
                 irOn ? Color.parseColor("#AF52DE") : (dark ? Color.parseColor("#3E1B52") : Color.parseColor("#E9D2FD")),
-                irOn ? 3 : 0, ring));
+                irOn ? 2 : 0, ring));
 
         boolean pOn = "POLICE".equals(activeMode);
         boolean rbOn = "RAINBOW".equals(activeMode);

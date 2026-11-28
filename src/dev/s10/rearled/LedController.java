@@ -72,15 +72,23 @@ public class LedController {
             e.putInt(KEY_BLINK_ON_MS, 400);
             e.putInt(KEY_SOLID_SECONDS, 3);
             e.putString(KEY_DEFAULT_COLOR, "OFF");
-            e.putString(PREFIX_APP + "com.discord", "BLUE");
-            e.putString(PREFIX_APP + "com.whatsapp", "GREEN");
-            e.putString(PREFIX_APP + "com.instagram.android", "MAGENTA");
-            e.putString(PREFIX_APP + "com.snapchat.android", "YELLOW");
-            e.putString(PREFIX_APP + "org.telegram.messenger", "CYAN");
-            e.putString(PREFIX_APP + "com.google.android.apps.messaging", "RED");
-            e.putString(PREFIX_APP + "com.google.android.gm", "RED");
-            e.putString(PREFIX_APP + "network.loki.messenger", "GREEN");
-            e.putString(PREFIX_APP + "com.bluebubbles.messaging", "BLUE");
+            String[][] defaultApps = {
+                {"com.discord", "BLUE"},
+                {"com.whatsapp", "GREEN"},
+                {"com.instagram.android", "MAGENTA"},
+                {"com.snapchat.android", "YELLOW"},
+                {"org.telegram.messenger", "CYAN"},
+                {"com.google.android.apps.messaging", "RED"},
+                {"com.google.android.gm", "RED"},
+                {"network.loki.messenger", "GREEN"},
+                {"com.bluebubbles.messaging", "BLUE"}
+            };
+            android.content.pm.PackageManager pm = ctx.getPackageManager();
+            for (String[] pair : defaultApps) {
+                if (pm.getLaunchIntentForPackage(pair[0]) != null) {
+                    e.putString(PREFIX_APP + pair[0], pair[1]);
+                }
+            }
             e.apply();
         }
     }

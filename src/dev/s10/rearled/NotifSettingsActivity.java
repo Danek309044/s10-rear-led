@@ -5,6 +5,7 @@ import android.content.ComponentName;
 import android.content.Context;
 import android.content.Intent;
 import android.content.SharedPreferences;
+import android.content.pm.PackageManager;
 import android.graphics.Color;
 import android.graphics.Typeface;
 import android.os.Bundle;
@@ -52,11 +53,18 @@ public class NotifSettingsActivity extends Activity {
     }
 
     private int countConfiguredApps() {
+        PackageManager pm = getPackageManager();
+        String selfPkg = getPackageName();
         int c = 0;
         for (String key : prefs.getAll().keySet()) {
             if (key.startsWith(LedController.PREFIX_APP)) {
                 String val = prefs.getString(key, "OFF");
-                if (val != null && !"OFF".equals(val)) c++;
+                if (val != null && !"OFF".equals(val)) {
+                    String pkg = key.substring(LedController.PREFIX_APP.length());
+                    if (!selfPkg.equals(pkg) && pm.getLaunchIntentForPackage(pkg) != null) {
+                        c++;
+                    }
+                }
             }
         }
         return c;

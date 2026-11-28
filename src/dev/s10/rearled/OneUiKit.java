@@ -193,21 +193,22 @@ public class OneUiKit {
 
         public OneUiSwitch(Context ctx) {
             super(ctx);
-            int w = dp(ctx, 46);
+            int w = dp(ctx, 44);
             int h = dp(ctx, 26);
-            int thumbSz = dp(ctx, 22);
-            int pad = dp(ctx, 2);
-            travelPx = w - thumbSz - pad * 2;
+            int trackW = dp(ctx, 40);
+            int trackH = dp(ctx, 19);
+            int thumbSz = dp(ctx, 24);
+            travelPx = w - thumbSz;
 
+            setClipChildren(false);
+            setClipToPadding(false);
             setLayoutParams(new LinearLayout.LayoutParams(w, h));
 
             track = new View(ctx);
-            addView(track, new FrameLayout.LayoutParams(w, h));
+            addView(track, new FrameLayout.LayoutParams(trackW, trackH, Gravity.CENTER));
 
             thumb = new View(ctx);
             FrameLayout.LayoutParams tLp = new FrameLayout.LayoutParams(thumbSz, thumbSz, Gravity.CENTER_VERTICAL | Gravity.START);
-            tLp.leftMargin = pad;
-            thumb.setBackground(circle(ctx, Color.WHITE, 0, 0));
             thumb.setElevation(dp(ctx, 2));
             addView(thumb, tLp);
 
@@ -236,15 +237,28 @@ public class OneUiKit {
         public void setOnCheckedChangeListener(OnCheckedChangeListener l) { this.listener = l; }
 
         private void renderVisual(boolean animate) {
+            Context ctx = getContext();
             int trackColor;
+            int ringColor;
             if (onBlueBackground && checked) {
-                trackColor = Color.parseColor("#216ED8");
+                trackColor = Color.parseColor("#1D66CC");
+                ringColor = trackColor;
             } else if (checked) {
-                trackColor = blue(getContext());
+                trackColor = blue(ctx);
+                ringColor = trackColor;
             } else {
-                trackColor = isDark(getContext()) ? Color.parseColor("#545458") : Color.parseColor("#B8B8BE");
+                trackColor = isDark(ctx) ? Color.parseColor("#545458") : Color.parseColor("#B8B8BE");
+                ringColor = isDark(ctx) ? Color.parseColor("#78787E") : Color.parseColor("#9A9AA0");
             }
-            track.setBackground(rounded(getContext(), trackColor, 14, 0, 0));
+            track.setBackground(rounded(ctx, trackColor, 10, 0, 0));
+
+            GradientDrawable thumbBg = new GradientDrawable();
+            thumbBg.setShape(GradientDrawable.OVAL);
+            thumbBg.setColor(Color.parseColor("#FAFAFA"));
+            int strokePx = Math.max(2, Math.round(1.5f * ctx.getResources().getDisplayMetrics().density));
+            thumbBg.setStroke(strokePx, ringColor);
+            thumb.setBackground(thumbBg);
+
             float targetX = checked ? travelPx : 0f;
             if (animate) {
                 thumb.animate().translationX(targetX).setDuration(140).start();

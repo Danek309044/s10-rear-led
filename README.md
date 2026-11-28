@@ -7,7 +7,7 @@ Control the hidden **MAX86915** optical RGB + IR LEDs on the back of a **Samsung
 ## Screenshots
 | Home | Notifications LED | Custom Patterns | Settings | Sensor Monitor |
 | :---: | :---: | :---: | :---: | :---: |
-| <img src="docs/screenshots/home.jpg" width="175" alt="Home" /> | <img src="docs/screenshots/notifications.png" width="175" alt="Notifications LED" /> | <img src="docs/screenshots/pattern-editor.png" width="175" alt="Custom Patterns" /> | <img src="docs/screenshots/settings.jpg" width="175" alt="Settings" /> | <img src="docs/screenshots/sensor-monitor.png" width="175" alt="Sensor Monitor" /> |
+| <img src="docs/screenshots/home.png" width="175" alt="Home" /> | <img src="docs/screenshots/notifications.png" width="175" alt="Notifications LED" /> | <img src="docs/screenshots/pattern-editor.png" width="175" alt="Custom Patterns" /> | <img src="docs/screenshots/settings.jpg" width="175" alt="Settings" /> | <img src="docs/screenshots/sensor-monitor.png" width="175" alt="Sensor Monitor" /> |
 
 ## Features
 - **Manual LED Control:** Toggle Red (`65572`), Green (`65573`), Blue (`65574`), and IR (`65571`) individually or combine them for Yellow, Cyan, Magenta, and White — with a persistent active-LED notification and quick **Turn off** action.
@@ -18,7 +18,7 @@ Control the hidden **MAX86915** optical RGB + IR LEDs on the back of a **Samsung
 - **Charging Indicator:** 3-second solid status glow on plug-in and upon reaching **85%** (`Red <15%`, `Yellow 15–84%`, `Green ≥85%`, respects DND & Quiet hours).
 - **Global Settings & Backup:** Configure **Only when screen is off**, **Only when face down**, **Respect Do Not Disturb**, **Quiet hours** schedule, and **Export / Import JSON** settings backup.
 - **Sensor Monitor:** On-demand **Heart Rate (BPM)**, estimated **Blood Oxygen (SpO₂ %)** via optical Red + IR ratio-of-ratios *(not for medical use)*, and live raw MAX86915 optical channel readings.
-- **One UI 4.1 UI:** Collapsing reachability headers, OLED black Dark Mode + Light Mode, Samsung squircle tiles, compact pill buttons, 4-dot loader, and native press ripples.
+- **One UI 4.1 UI:** Collapsing reachability headers, OLED black Dark Mode + Light Mode, bulky One UI 4.1 switches, Quick Settings circle LED tiles, compact pill buttons, 4-dot loader, and native press ripples.
 
 ## Requirements
 - Samsung Galaxy S10 (`SM-G973F` or compatible MAX86915 device)

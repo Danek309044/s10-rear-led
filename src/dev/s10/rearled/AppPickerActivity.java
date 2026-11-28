@@ -307,12 +307,16 @@ public class AppPickerActivity extends Activity {
         }
 
         if (shown == 0) {
+            listCard.setBackgroundColor(Color.TRANSPARENT);
             TextView empty = new TextView(this);
             empty.setText("No matching apps");
             empty.setTextColor(OneUiKit.textSub(this));
+            empty.setTextSize(TypedValue.COMPLEX_UNIT_SP, 15);
             empty.setGravity(Gravity.CENTER);
-            empty.setPadding(0, OneUiKit.dp(this, 32), 0, OneUiKit.dp(this, 32));
+            empty.setPadding(0, OneUiKit.dp(this, 64), 0, OneUiKit.dp(this, 48));
             listCard.addView(empty);
+        } else {
+            listCard.setBackground(OneUiKit.rounded(this, OneUiKit.card(this), 26, 0, 0));
         }
     }
 }
