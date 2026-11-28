@@ -485,12 +485,13 @@ public class OneUiKit {
 
             final int r = Color.red(bgCol), g = Color.green(bgCol), b = Color.blue(bgCol);
             scroll.setOnScrollChangeListener((v, sx, sy, osx, osy) -> {
-                float shift = Math.max(0f, maxShift - sy);
-                toolbar.setTranslationY(shift);
-                float p = Math.min(1f, Math.max(0f, sy / (float) maxShift));
-                bigTitle.setAlpha(Math.max(0f, 1f - p * 1.45f));
-                smallTitle.setAlpha(Math.max(0f, (p - 0.55f) / 0.45f));
-                toolbar.setBackgroundColor(Color.argb((int) (255 * Math.max(0f, (p - 0.5f) / 0.5f)), r, g, b));
+                int maxScrollY = Math.max(1, scrollInner.getHeight() - scroll.getHeight());
+                float effectiveRange = Math.min((float) maxShift, (float) maxScrollY);
+                float p = Math.min(1f, Math.max(0f, sy / effectiveRange));
+                toolbar.setTranslationY(maxShift * (1f - p));
+                bigTitle.setAlpha(Math.max(0f, 1f - p * 1.5f));
+                smallTitle.setAlpha(Math.max(0f, (p - 0.5f) / 0.5f));
+                toolbar.setBackgroundColor(Color.argb((int) (255 * Math.max(0f, (p - 0.45f) / 0.55f)), r, g, b));
             });
         }
     }
